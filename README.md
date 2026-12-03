@@ -249,7 +249,7 @@ PoolManager rounds token amounts in the pool's favour. Fuzz tests check that nob
 | `script/01_DeployStrikewheel.s.sol` | Deploys a PoolManager (Anvil only; canonical one elsewhere), a 6-decimal mock USDC (unless `USDC` is set), mines the hook address and deploys it through the standard CREATE2 deployer, initializes the ETH/USDC pool at ~3000 USDC/ETH, writes `deployments/<chainId>.json` |
 | `script/02_DemoWheel.s.sol` | Anvil only: runs a full wheel cycle and prints the vault at every step |
 | `script/03_Roll.s.sol` | Calls the permissionless `roll()` if there is anything to roll, printing before/after |
-| `script/04_DemoSetup.s.sol` | Anvil only: deploys a `PoolSwapTest` router for the demo UI, mints mock USDC to the broadcaster, approves the hook and router, adds `router` to `deployments/31337.json` |
+| `script/04_DemoSetup.s.sol` | Anvil only: deploys a `PoolSwapTest` router for the demo UI, mints mock USDC to the broadcaster, approves the hook and router, names Anvil account #1 as the curator and widens its bounds (offset 300–1200, width 600–2400 ticks), adds `router` to `deployments/31337.json` |
 
 Optional environment overrides for the deploy script: `POOL_MANAGER`, `USDC`, `TICK_SPACING`, `INITIAL_TICK`,
 `OFFSET_TICKS`, `WIDTH_TICKS`, `MAX_ROLL_STEP_TICKS`, `EPOCH_LENGTH`.
@@ -323,6 +323,9 @@ It starts Anvil, runs `01_DeployStrikewheel` and `04_DemoSetup`, snapshots the c
 - **Controls:** deposit 100k USDC, withdraw, move the price ±3%, crash through the PUT, rally through the CALL, a
   choppy market (four moves, one per block), +1 hour, +7 days, `roll()`. **Reset** reverts Anvil to the freshly
   deployed state, which makes re-recording quick.
+- **Curator card:** the curator (Anvil account #1, a different key from the owner) queues closer/narrower or
+  further/wider options within the owner's limits; they apply at the next flip or roll. **Try outside the limits**
+  shows the hook refusing (`OutOfBounds`).
 - **Story mode** (`▶ Story`, the `S` key, or open `http://localhost:5173/?story`): nine captioned steps for a
   video walkthrough. Each **Next** runs the next step's transactions.
 

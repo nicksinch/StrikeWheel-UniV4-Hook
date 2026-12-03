@@ -62,31 +62,44 @@ h1, h2, p { margin: 0; }
 
 .chart { flex: 1; min-height: 300px; position: relative; }
 .chart svg { position: absolute; inset: 0; }
-.grid line { stroke: var(--line); stroke-dasharray: 2 6; }
-.grid text { fill: var(--muted); font-size: 12px; }
+.axis line { stroke: var(--line); stroke-dasharray: 2 6; }
+.axis text { fill: var(--muted); font-size: 12px; }
 .seg.put { fill: rgba(52, 211, 153, 0.1); }
-.seg.call { fill: rgba(251, 191, 36, 0.1); }
-.band, .strike, .strike-label, .band-label { animation: band-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.seg.call { fill: rgba(251, 191, 36, 0.11); }
+.now-zone { fill: rgba(255, 255, 255, 0.025); stroke: rgba(255, 255, 255, 0.05); }
+.zone-label { fill: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: 0.18em; }
+.band, .strike, .strike-label, .band-label, .band-sub { animation: band-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
 @keyframes band-in { from { opacity: 0; } 40% { opacity: 1; filter: brightness(1.8); } }
-.band.put { fill: url(#fade-put); stroke: rgba(52, 211, 153, 0.3); }
-.band.call { fill: url(#fade-call); stroke: rgba(251, 191, 36, 0.3); }
-.strike { stroke-width: 1.5; }
+.band.put { fill: url(#fill-put); stroke: rgba(52, 211, 153, 0.55); stroke-width: 1.5; }
+.band.call { fill: url(#fill-call); stroke: rgba(251, 191, 36, 0.55); stroke-width: 1.5; }
+.band.empty { fill: rgba(255, 255, 255, 0.015); stroke-dasharray: 6 6; }
+.strike { stroke-width: 1; stroke-dasharray: 2 4; opacity: 0.8; }
 .strike.put { stroke: var(--put); }
 .strike.call { stroke: var(--call); }
-.strike-label { font-size: 13px; font-weight: 600; }
+.strike-label { font-size: 13px; font-weight: 700; }
 .strike-label.put, .band-label.put { fill: var(--put); }
 .strike-label.call, .band-label.call { fill: var(--call); }
-.band-label { font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.9; }
-.price { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
-.now { stroke: var(--accent); stroke-dasharray: 3 5; opacity: 0.6; }
+.band-label { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+.band-sub { fill: var(--muted); font-size: 13.5px; }
+.gap line { stroke-width: 1.5; }
+.gap.put line { stroke: var(--put); }
+.gap.call line { stroke: var(--call); }
+.gap text { fill: var(--text); font-size: 13px; font-weight: 600; paint-order: stroke; stroke: var(--panel); stroke-width: 4px; }
+.gap-inside { fill: var(--call); font-size: 13px; font-weight: 700; paint-order: stroke; stroke: var(--panel); stroke-width: 4px; }
+.price { fill: none; stroke: url(#line-fade); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.now { stroke: var(--accent); stroke-dasharray: 3 5; opacity: 0.55; }
 .dot { fill: var(--accent); }
 .dot-ring { fill: none; stroke: var(--accent); opacity: 0.5; animation: pulse 2s ease-out infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes pulse { from { transform: scale(0.6); opacity: 0.8; } to { transform: scale(2); opacity: 0; } }
 .price-pill rect { fill: var(--accent); }
 .price-pill text { fill: #0b1020; font-weight: 700; font-size: 13px; }
-.marker line { stroke: rgba(232, 236, 243, 0.18); stroke-dasharray: 2 4; }
+.marker line { stroke: rgba(232, 236, 243, 0.14); stroke-dasharray: 2 4; }
 .marker circle { fill: var(--panel-2); stroke: var(--text); stroke-width: 1.2; }
 .marker.flip circle { stroke: var(--call); }
+.marker.roll circle { stroke: var(--accent); }
+.marker.deposit circle { stroke: var(--put); }
+.marker.deposit text { fill: var(--put); font-weight: 700; }
+.marker.withdraw circle { stroke: var(--muted); }
 .marker text { fill: var(--text); font-size: 13px; }
 
 .controls { display: flex; flex-wrap: wrap; gap: 14px 22px; padding-top: 14px; border-top: 1px solid var(--line); margin-top: 10px; align-items: center; }
@@ -166,3 +179,23 @@ dd { margin: 0; font-size: 16px; font-weight: 600; }
 .story-actions { display: flex; gap: 8px; }
 .icon-btn { padding: 9px 12px; }
 .app.with-story { padding-bottom: 150px; }
+.vault .premium { grid-column: 1 / -1; }
+.vault .premium dd { color: var(--put); font-size: 20px; }
+.legend .put-glyph { color: var(--put); font-weight: 700; }
+.ev.ParamsQueued .icon, .ev.ParamsApplied .icon { background: rgba(167, 139, 250, 0.18); color: #c4b5fd; }
+.curator dl { grid-template-columns: 1fr; gap: 8px; }
+.curator dd { font-size: 15px; }
+.curator .limits { color: var(--muted); font-weight: 500; font-size: 14px; }
+.curator .queued dt { color: #c4b5fd; }
+.curator .queued dd { color: #c4b5fd; }
+.curator-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.curator-actions button { padding: 7px 12px; font-size: 13px; }
+.band-label.compact { font-size: 16px; }
+.next-band { fill: none; stroke-width: 1.5; stroke-dasharray: 5 5; animation: band-in 0.7s ease-out; }
+.next-band.put { stroke: var(--put); fill: rgba(52, 211, 153, 0.05); }
+.next-band.call { stroke: var(--call); fill: rgba(251, 191, 36, 0.05); }
+.next-title { font-size: 13px; font-weight: 700; }
+.next.put .next-title, .next.put .next-edge { fill: var(--put); }
+.next.call .next-title, .next.call .next-edge { fill: var(--call); }
+.next-sub { fill: var(--muted); font-size: 11.5px; }
+.next-edge { font-size: 11.5px; font-weight: 600; opacity: 0.85; }

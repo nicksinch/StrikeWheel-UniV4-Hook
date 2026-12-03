@@ -4,6 +4,18 @@ import { decodeSlot0, poolId, poolStateSlot, tickToPrice, type PoolKey } from '.
 
 export type Mode = 'PUT' | 'CALL'
 
+/** The part of the range settings the demo's curator tunes. */
+export type RangeSettings = { offsetTicks: number; widthTicks: number }
+
+export type CuratorState = {
+  address: `0x${string}`
+  active: RangeSettings
+  /** Queued by the curator; applies at the next flip or roll. */
+  pending: RangeSettings | null
+  /** The owner's limits for the curator. */
+  bounds: { min: RangeSettings; max: RangeSettings }
+}
+
 export type VaultState = {
   blockNumber: bigint
   blockTimestamp: number
@@ -24,6 +36,8 @@ export type VaultState = {
   holdingsEth: bigint
   holdingsUsdc: bigint
   valueUsdc: number
+  curator: CuratorState
+  tickSpacing: number
 }
 
 let keyCache: { key: PoolKey; id: `0x${string}`; slot: `0x${string}` } | null = null
@@ -45,7 +59,7 @@ export async function getPoolKey() {
 export async function readVault(): Promise<VaultState> {
   const block = await publicClient.getBlock()
   const blockNumber = block.number
-  const { slot } = await getPoolKey()
+  const { slot, key } = await getPoolKey()
   const hook = { address: addresses.hook, abi: strikewheelAbi, blockNumber } as const
   const read = <T>(functionName: string, args: unknown[] = []) =>
     publicClient.readContract({ ...hook, functionName, args } as never) as Promise<T>
@@ -70,10 +84,18 @@ export async function readVault(): Promise<VaultState> {
       read<bigint>('totalSupply'),
       read<bigint>('balanceOf', [account.address]),
     ])
-  const [[holdingsEth, holdingsUsdc], fp] = await Promise.all([
+  type P = readonly [number, number, number, number]
+  type B = { min: { offsetTicks: number; widthTicks: number }; max: { offsetTicks: number; widthTicks: number } }
+  const [[holdingsEth, holdingsUsdc], fp, curatorAddr, active, pending, hasPending, bounds] = await Promise.all([
     read<[bigint, bigint]>('previewWithdraw', [totalShares]),
     read<readonly number[]>('feeParams'),
+    read<`0x${string}`>('curator'),
+    read<P>('params'),
+    read<P>('pendingParams'),
+    read<boolean>('hasPendingParams'),
+    read<B>('paramBounds'),
   ])
+  const pick = (p: { offsetTicks: number; widthTicks: number }) => ({ offsetTicks: p.offsetTicks, widthTicks: p.widthTicks })
   const { tick } = decodeSlot0(slot0)
   const price = tickToPrice(tick)
   return {
@@ -95,5 +117,12 @@ export async function readVault(): Promise<VaultState> {
     holdingsEth,
     holdingsUsdc,
     valueUsdc: Number(holdingsUsdc) / 1e6 + (Number(holdingsEth) / 1e18) * price,
+    tickSpacing: Number(key.tickSpacing),
+    curator: {
+      address: curatorAddr,
+      active: { offsetTicks: active[0], widthTicks: active[1] },
+      pending: hasPending ? { offsetTicks: pending[0], widthTicks: pending[1] } : null,
+      bounds: { min: pick(bounds.min), max: pick(bounds.max) },
+    },
   }
 }

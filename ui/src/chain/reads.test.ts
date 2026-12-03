@@ -16,8 +16,17 @@ describe.skipIf(!process.env.ANVIL)('readVault (Anvil, fresh setup)', () => {
     expect(s.tickUpper).toBeLessThan(s.tick)
     expect(s.feePips).toBe(3000)
     expect(s.fee).toEqual({ base: 3000, min: 500, max: 30000 })
+    expect(s.tickSpacing).toBe(60)
     expect(s.canDeposit).toBe(true)
     expect(Math.abs(s.price - 2998.9)).toBeLessThan(1)
+  })
+
+  it('reads the curator, its settings and the owner’s limits', async () => {
+    const { curator } = await readVault()
+    expect(curator.address.toLowerCase()).toBe('0x70997970c51812dc3a010c7d01b50e0d17dc79c8')
+    expect(curator.active).toEqual({ offsetTicks: 600, widthTicks: 1200 })
+    expect(curator.pending).toBeNull()
+    expect(curator.bounds).toEqual({ min: { offsetTicks: 300, widthTicks: 600 }, max: { offsetTicks: 1200, widthTicks: 2400 } })
   })
 
   it('uses the latest block timestamp, not the wall clock', async () => {

@@ -40,5 +40,11 @@ if [ "${SETUP_ONLY:-0}" = "1" ]; then
   wait $ANVIL_PID
 fi
 
+# A dev server left over from an earlier run holds Vite's per-project lock; stop it (only this project's).
+for pid in $(pgrep -f "$ROOT/ui/node_modules/.*vite" || true); do
+  echo "Stopping the previous demo page (pid $pid)"
+  kill "$pid" 2>/dev/null || true
+done
+
 pnpm --dir ui install --frozen-lockfile >/dev/null 2>&1 || pnpm --dir ui install
 pnpm --dir ui dev --open

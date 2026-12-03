@@ -1,7 +1,8 @@
 import { fmtEth, fmtUsd } from '../chain/math'
 import type { VaultState } from '../chain/reads'
 
-export function VaultPanel({ s }: { s: VaultState }) {
+/** `premiumUsd`: swap fees the vault has earned, from the chain's Swap logs (see swapPremiumUsd). */
+export function VaultPanel({ s, premiumUsd }: { s: VaultState; premiumUsd: number }) {
   const eth = Number(s.holdingsEth) / 1e18
   const usdc = Number(s.holdingsUsdc) / 1e6
   const ethValue = eth * s.price
@@ -35,6 +36,10 @@ export function VaultPanel({ s }: { s: VaultState }) {
             <i className="sw usdc" /> USDC
           </dt>
           <dd>{fmtUsd(usdc)}</dd>
+        </div>
+        <div className="premium">
+          <dt>Premium earned</dt>
+          <dd>${fmtUsd(premiumUsd, 0)}</dd>
         </div>
         <div>
           <dt>Your share</dt>

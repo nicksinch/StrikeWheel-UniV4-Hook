@@ -13,4 +13,8 @@ export const publicClient = createPublicClient({ chain: foundry, transport, poll
 export const walletClient = createWalletClient({ chain: foundry, transport, account })
 export const testClient = createTestClient({ chain: foundry, transport, mode: 'anvil' })
 
+/** Anvil account #1 (public test key): the demo's curator, a different key from the owner (#0). */
+export const curatorAccount = privateKeyToAccount('0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d')
+export const curatorWallet = createWalletClient({ chain: foundry, transport, account: curatorAccount })
+
 export const addresses = deployment as { poolManager: Address; usdc: Address; hook: Address; router: Address }

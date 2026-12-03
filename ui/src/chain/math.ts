@@ -76,6 +76,13 @@ export function sqrtPriceAtTick(tick: number): bigint {
   return (ratio >> 32n) + (ratio % (1n << 32n) === 0n ? 0n : 1n)
 }
 
+/** A tick distance as a whole percentage of the price (1 tick = 0.01%, compounded). */
+export const ticksPct = (ticks: number) => Math.round((Math.pow(1.0001, ticks) - 1) * 100)
+
+/** "3% from the price, 6% wide" */
+export const settingsText = (r: { offsetTicks: number; widthTicks: number }) =>
+  `${ticksPct(Number(r.offsetTicks))}% from the price, ${ticksPct(Number(r.widthTicks))}% wide`
+
 const nf = (digits: number) =>
   new Intl.NumberFormat('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
 
@@ -83,3 +90,20 @@ export const fmtUsd = (n: number, digits = 2) => nf(digits).format(n)
 export const fmtEth = (n: number, digits = 4) => nf(digits).format(n)
 /** Fee in pips (1e-6) → percent with two decimals. */
 export const fmtPct = (pips: number) => `${(pips / 1e4).toFixed(2)}%`
+
+export type Range = { mode: 'PUT' | 'CALL'; tickLower: number; tickUpper: number }
+
+/**
+ * Where the next option goes once the current one is fully crossed, mirroring Strikewheel._flip and RangeMath.
+ * Flips are strike-anchored: a crossed PUT's price is below its lower edge, so the CALL is placed from that edge
+ * (`max(tick, tickLower)`), and a crossed CALL's PUT from the CALL's upper edge. So it doesn't depend on how far
+ * the crossing swap overshoots.
+ */
+export function nextRangeAfterFlip(r: Range, s: { offsetTicks: number; widthTicks: number }, spacing: number): Range {
+  if (r.mode === 'PUT') {
+    const lower = Math.ceil((r.tickLower + s.offsetTicks) / spacing) * spacing
+    return { mode: 'CALL', tickLower: lower, tickUpper: lower + s.widthTicks }
+  }
+  const upper = Math.floor((r.tickUpper - s.offsetTicks) / spacing) * spacing
+  return { mode: 'PUT', tickLower: upper - s.widthTicks, tickUpper: upper }
+}

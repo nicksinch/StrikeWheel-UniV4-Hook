@@ -1,4 +1,5 @@
 import * as A from './chain/actions'
+import { readVault } from './chain/reads'
 import { DEPOSIT_USDC, timeTravel } from './components/Controls'
 import type { Strikewheel } from './state/useStrikewheel'
 
@@ -23,13 +24,19 @@ export const storySteps: StoryStep[] = [
   {
     title: 'Volatility raises the premium',
     caption:
-      'A choppy market. The hook samples the price once per block and raises the swap fee with volatility, just as option premiums rise with implied vol.',
+      'A choppy market above the range. The vault isn’t paid for these trades (there’s no liquidity there), but each block’s move raises the fee the next trader into the range pays.',
     action: tx('Choppy market', A.choppy),
+  },
+  {
+    title: 'A curator tunes the next option',
+    caption:
+      'The curator, a separate key that can’t touch funds, picks a closer, narrower option within the owner’s limits. The live range doesn’t move: it applies at the next flip.',
+    action: tx('Curator: tighter', async () => A.queueCuratorSettings((await readVault()).curator.bounds.min)),
   },
   {
     title: 'Price falls through the PUT',
     caption:
-      'ETH drops through the range: traders buy the vault’s USDC for ETH. Inside that same swap, the hook flips the vault into the next option.',
+      'ETH drops through the range: the seller takes the vault’s USDC and pays the raised fee, which is the vault’s premium. In that same swap the hook flips into the next option.',
     action: tx('Crash through PUT', A.crashThroughPut),
   },
   {
@@ -42,11 +49,6 @@ export const storySteps: StoryStep[] = [
     caption:
       'ETH rallies through the CALL: the vault sells its ETH higher than it bought it and flips back to a PUT. One full turn of the wheel, with no keeper.',
     action: tx('Rally through CALL', A.rallyThroughCall),
-  },
-  {
-    title: 'Calm market: fee decays',
-    caption: 'An hour with no movement: the volatility estimate halves, and the premium drifts back toward the calm fee.',
-    action: (sw) => timeTravel(sw, 3600, '1 hour'),
   },
   {
     title: 'Untouched epochs roll',

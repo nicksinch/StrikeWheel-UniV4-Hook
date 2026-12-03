@@ -8,6 +8,9 @@ const ICON: Record<TimelineItem['kind'], string> = {
   RangePlaced: '▭',
   VolatilityUpdated: '∿',
   TimeTravel: '⏩',
+  ParamsQueued: '⚙',
+  ParamsApplied: '⚙',
+  ParamsDiscarded: '⚙',
 }
 
 export function Timeline({ items }: { items: TimelineItem[] }) {

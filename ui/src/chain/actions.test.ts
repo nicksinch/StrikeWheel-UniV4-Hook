@@ -9,6 +9,7 @@ import {
   crashThroughPut,
   deposit,
   memorySnapshotStore,
+  queueCuratorSettings,
   rallyThroughCall,
   reset,
   roll,
@@ -71,6 +72,33 @@ describe.skipIf(!process.env.ANVIL)('actions (Anvil)', () => {
     const receipt = await roll()
     const rolled = parseEventLogs({ abi: strikewheelAbi, logs: receipt.logs, eventName: 'Rolled' })
     expect(rolled.length).toBe(1)
+  })
+
+  it('deposit works when the last block is old (idle demo: next block is mined at wall-clock time)', async () => {
+    // Without mining, the latest block keeps its old timestamp while the next block lands 2h later.
+    await testClient.increaseTime({ seconds: 7200 })
+    await deposit(100_000_000_000n)
+    expect((await readVault()).myShares).toBeGreaterThan(0n)
+  })
+
+  it('curator settings wait for the next flip, then shape the new range', async () => {
+    await deposit(100_000_000_000n)
+    const before = await readVault()
+    await queueCuratorSettings({ offsetTicks: 300, widthTicks: 600 })
+    let s = await readVault()
+    expect(s.curator.pending).toEqual({ offsetTicks: 300, widthTicks: 600 })
+    expect([s.tickLower, s.tickUpper]).toEqual([before.tickLower, before.tickUpper]) // nothing moved yet
+    const receipt = await crashThroughPut()
+    expect(parseEventLogs({ abi: strikewheelAbi, logs: receipt!.logs, eventName: 'ParamsApplied' }).length).toBe(1)
+    s = await readVault()
+    expect(s.mode).toBe('CALL')
+    expect(s.tickUpper - s.tickLower).toBe(600)
+    expect(s.tickLower).toBe(before.tickLower + 300) // anchored to the PUT's lower strike, 300 ticks above
+    expect(s.curator).toMatchObject({ active: { offsetTicks: 300, widthTicks: 600 }, pending: null })
+  })
+
+  it('the curator cannot go outside the owner’s limits', async () => {
+    await expect(queueCuratorSettings({ offsetTicks: 3000, widthTicks: 1200 })).rejects.toThrow('OutOfBounds')
   })
 
   it('withdrawAll with no shares is a no-op', async () => {

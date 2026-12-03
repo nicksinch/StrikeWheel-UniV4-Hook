@@ -1,9 +1,9 @@
 import { BaseError, ContractFunctionRevertedError, type Hex, type TransactionReceipt } from 'viem'
 import initialSnapshot from '../../../deployments/31337.snapshot?raw'
 import { strikewheelAbi, swapRouterAbi } from './abi'
-import { account, addresses, publicClient, testClient, walletClient } from './client'
+import { account, addresses, curatorWallet, publicClient, testClient, walletClient } from './client'
 import { sqrtPriceAtTick } from './math'
-import { getPoolKey, readVault } from './reads'
+import { getPoolKey, readVault, type RangeSettings } from './reads'
 
 // ---------------------------------------------------------------------------------------------------------------
 // Snapshot id storage (Anvil consumes a snapshot when you revert to it, so the id changes after every reset)
@@ -51,16 +51,24 @@ async function revertTo(id: string): Promise<boolean> {
 // Transactions
 // ---------------------------------------------------------------------------------------------------------------
 
-async function send(request: Parameters<typeof walletClient.writeContract>[0]): Promise<TransactionReceipt> {
+async function send(
+  request: Parameters<typeof walletClient.writeContract>[0],
+  wallet: typeof walletClient = walletClient,
+): Promise<TransactionReceipt> {
   // simulate first so reverts surface with a decoded error name
-  await publicClient.simulateContract({ ...request, account } as never)
-  const hash = await walletClient.writeContract(request)
+  await publicClient.simulateContract({ ...request, account: wallet.account } as never)
+  const hash = await wallet.writeContract(request)
   return publicClient.waitForTransactionReceipt({ hash })
 }
 
+/**
+ * Anvil mines on demand, so the latest block can be hours old while the next one lands at wall-clock time; after
+ * time travel the chain is instead ahead of the wall clock. Take the later of the two, plus a day.
+ */
 async function deadline(): Promise<bigint> {
   const block = await publicClient.getBlock()
-  return block.timestamp + 3600n
+  const wall = BigInt(Math.floor(Date.now() / 1000))
+  return (block.timestamp > wall ? block.timestamp : wall) + 86_400n
 }
 
 const hook = { address: addresses.hook, abi: strikewheelAbi } as const
@@ -141,12 +149,41 @@ export async function roll(): Promise<TransactionReceipt> {
   return send({ ...hook, functionName: 'roll' } as never)
 }
 
+/**
+ * Signed by the curator's key: queue a new distance from the price and range width. Nothing moves now; the hook
+ * applies them at the next flip or roll. Roll step and epoch length stay as they are.
+ */
+export async function queueCuratorSettings(r: RangeSettings): Promise<TransactionReceipt> {
+  const [, , maxRollStepTicks, epochLength] = await publicClient.readContract({ ...hook, functionName: 'params' })
+  return send(
+    {
+      ...hook,
+      functionName: 'setPendingParams',
+      args: [{ offsetTicks: r.offsetTicks, widthTicks: r.widthTicks, maxRollStepTicks, epochLength }],
+    } as never,
+    curatorWallet as unknown as typeof walletClient,
+  )
+}
+
+const EXPLAIN: Record<string, string> = {
+  OutOfBounds: 'Refused by the hook: outside the owner’s limits',
+  NotCurator: 'Refused by the hook: only the curator can do that',
+  NothingToRoll: 'Nothing to roll yet: the epoch hasn’t expired',
+  DepositUnavailable: 'Deposits open only while the range is untouched',
+  Expired: 'The transaction’s deadline passed',
+}
+
+/** A sentence for the hook's refusals, keeping the contract error name in brackets. */
+export function explainError(name: string): string {
+  return EXPLAIN[name] ? `${EXPLAIN[name]} (${name})` : name
+}
+
 /** Short human-readable reason for a failed action. */
 export function decodeError(e: unknown): string {
   if (e instanceof BaseError) {
     const reverted = e.walk((x) => x instanceof ContractFunctionRevertedError)
-    if (reverted instanceof ContractFunctionRevertedError) return reverted.data?.errorName ?? reverted.shortMessage
+    if (reverted instanceof ContractFunctionRevertedError) return explainError(reverted.data?.errorName ?? reverted.shortMessage)
     return e.shortMessage
   }
-  return e instanceof Error ? e.message : String(e)
+  return explainError(e instanceof Error ? e.message : String(e))
 }

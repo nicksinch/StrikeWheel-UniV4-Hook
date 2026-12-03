@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Controls, resetDemo } from './components/Controls'
+import { CuratorCard } from './components/CuratorCard'
 import { StoryBar } from './components/StoryBar'
 import { FeeGauge } from './components/FeeGauge'
 import { Timeline } from './components/Timeline'
 import { Toast } from './components/Toast'
 import { VaultPanel } from './components/VaultPanel'
 import { WheelChart } from './components/WheelChart'
-import { fmtUsd } from './chain/math'
+import { fmtUsd, nextRangeAfterFlip } from './chain/math'
 import { useStrikewheel } from './state/useStrikewheel'
 
 export function App() {
@@ -64,15 +65,20 @@ export function App() {
             <h2>Price and the vault's range</h2>
             <span className="legend">
               <i className="sw put" /> PUT holds USDC below the price <i className="sw call" /> CALL holds ETH above it
-              <span className="glyph">⇅</span> flip <span className="glyph">↻</span> roll
+              <span className="glyph">⇅</span> flip <span className="glyph">↻</span> roll <span className="glyph put-glyph">+</span> deposit
             </span>
           </header>
-          <WheelChart points={sw.points} current={s} />
+          <WheelChart
+            points={sw.points}
+            current={s}
+            next={s.curator.pending ? nextRangeAfterFlip(s, s.curator.pending, s.tickSpacing) : null}
+          />
           <Controls s={s} sw={sw} />
         </section>
         <aside className="side">
-          <VaultPanel s={s} />
+          <VaultPanel s={s} premiumUsd={sw.premiumUsd} />
           <FeeGauge s={s} points={sw.points} />
+          <CuratorCard c={s.curator} sw={sw} />
           <Timeline items={sw.timeline} />
         </aside>
       </main>

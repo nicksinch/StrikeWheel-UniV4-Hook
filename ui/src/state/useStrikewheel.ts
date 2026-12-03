@@ -9,6 +9,8 @@ export type Strikewheel = {
   state: VaultState | null
   points: Point[]
   timeline: TimelineItem[]
+  /** Swap fees the vault has earned since deployment, in USDC. */
+  premiumUsd: number
   busy: string | null
   error: string | null
   offline: boolean
@@ -23,6 +25,7 @@ export function useStrikewheel(): Strikewheel {
   const [state, setState] = useState<VaultState | null>(null)
   const [points, setPoints] = useState<Point[]>([])
   const [chainTimeline, setChainTimeline] = useState<TimelineItem[]>([])
+  const [premiumUsd, setPremiumUsd] = useState(0)
   const [notes, setNotes] = useState<TimelineItem[]>([])
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setErrorState] = useState<string | null>(null)
@@ -46,6 +49,7 @@ export function useStrikewheel(): Strikewheel {
       setState(s)
       setPoints(h.points)
       setChainTimeline(h.timeline)
+      setPremiumUsd(h.premiumUsd)
       setOffline(false)
     } catch {
       setOffline(true)
@@ -86,6 +90,7 @@ export function useStrikewheel(): Strikewheel {
     state,
     points,
     timeline,
+    premiumUsd,
     busy,
     error,
     offline,
