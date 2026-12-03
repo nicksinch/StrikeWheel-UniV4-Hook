@@ -24,7 +24,7 @@ export type VaultState = {
   valueUsdc: number
 }
 
-let keyCache: { key: PoolKey; slot: `0x${string}` } | null = null
+let keyCache: { key: PoolKey; id: `0x${string}`; slot: `0x${string}` } | null = null
 
 export async function getPoolKey() {
   if (!keyCache) {
@@ -33,7 +33,8 @@ export async function getPoolKey() {
       abi: strikewheelAbi,
       functionName: 'poolKey',
     })) as PoolKey
-    keyCache = { key, slot: poolStateSlot(poolId(key)) }
+    const id = poolId(key)
+    keyCache = { key, id, slot: poolStateSlot(id) }
   }
   return keyCache
 }
