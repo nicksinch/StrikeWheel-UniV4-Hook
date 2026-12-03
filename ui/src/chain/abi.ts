@@ -10,6 +10,7 @@ export const strikewheelAbi = parseAbi([
   'function totalSupply() view returns (uint256)',
   'function balanceOf(address) view returns (uint256)',
   'function currentFee() view returns (uint24)',
+  'function feeParams() view returns (uint24 baseFee, uint24 minFee, uint24 maxFee, uint24 feePerTick, uint24 maxTickDelta, uint32 halfLife)',
   'function currentVolatilityTicks() view returns (uint256)',
   'function canRoll() view returns (bool)',
   'function canDeposit() view returns (bool)',

@@ -75,7 +75,12 @@ export function buildHistory(logs: ChainLog[]): { points: Point[]; timeline: Tim
   let tick: number | null = null
   let fee = 0
   let range: { mode: Mode; tickLower: number; tickUpper: number } | null = null
-  let pendingMarker: { tx: Hex; marker: 'flip' | 'roll' } | null = null
+  // The hook emits RangePlaced before Flipped/Rolled in the same transaction, so find those transactions first.
+  const markerByTx = new Map<Hex, 'flip' | 'roll'>()
+  for (const l of sorted) {
+    if (l.eventName === 'Flipped') markerByTx.set(l.transactionHash, 'flip')
+    if (l.eventName === 'Rolled') markerByTx.set(l.transactionHash, 'roll')
+  }
 
   const push = (l: ChainLog, marker?: 'flip' | 'roll') => {
     if (tick === null || range === null) return
@@ -106,19 +111,18 @@ export function buildHistory(logs: ChainLog[]): { points: Point[]; timeline: Tim
       case 'VolatilityUpdated':
         fee = Number(a.fee)
         break
-      case 'Flipped':
       case 'Rolled':
-        pendingMarker = { tx: l.transactionHash, marker: l.eventName === 'Flipped' ? 'flip' : 'roll' }
-        if (l.eventName === 'Rolled') tick = Number(a.tick)
+        tick = Number(a.tick)
         break
       case 'RangePlaced':
         range = { mode: modeOf(a.mode), tickLower: Number(a.tickLower), tickUpper: Number(a.tickUpper) }
-        push(l, pendingMarker?.tx === l.transactionHash ? pendingMarker.marker : undefined)
+        push(l, markerByTx.get(l.transactionHash))
         break
     }
     if (TIMELINE.includes(l.eventName as TimelineKind)) {
-      const partOfFlipOrRoll = l.eventName === 'RangePlaced' && pendingMarker?.tx === l.transactionHash
-      if (!partOfFlipOrRoll) {
+      const partOfFlipOrRoll = l.eventName === 'RangePlaced' && markerByTx.has(l.transactionHash)
+      const quietSample = l.eventName === 'VolatilityUpdated' && BigInt(a.sampleTicks as bigint) === 0n
+      if (!partOfFlipOrRoll && !quietSample) {
         timeline.push({
           block: l.blockNumber,
           ts: l.blockTimestamp ?? 0,

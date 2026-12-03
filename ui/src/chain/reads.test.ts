@@ -8,6 +8,7 @@ describe.skipIf(!process.env.ANVIL)('readVault (Anvil, fresh setup)', () => {
     expect(s.mode).toBe('PUT')
     expect(s.tickUpper).toBeLessThan(s.tick)
     expect(s.feePips).toBe(3000)
+    expect(s.fee).toEqual({ base: 3000, min: 500, max: 30000 })
     expect(s.canDeposit).toBe(true)
     expect(Math.abs(s.price - 2998.9)).toBeLessThan(1)
   })

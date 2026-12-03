@@ -81,3 +81,34 @@ describe.skipIf(!process.env.ANVIL)('loadLogs (Anvil)', () => {
     expect(timeline[0].kind).toBe('RangePlaced')
   })
 })
+
+describe('buildHistory with the hook’s real event order (RangePlaced before Flipped/Rolled)', () => {
+  const real: ChainLog[] = [
+    log(1, 'Initialize', { tick: -196260 }),
+    log(1, 'RangePlaced', { mode: 0, tickLower: -198060, tickUpper: -196860 }),
+    log(5, 'Swap', { tick: -199260, fee: 7000 }, '0xf'),
+    log(5, 'RangePlaced', { mode: 1, tickLower: -197460, tickUpper: -196260 }, '0xf'),
+    log(5, 'Flipped', { newMode: 1, tick: -199260 }, '0xf'),
+    log(9, 'RangePlaced', { mode: 1, tickLower: -197000, tickUpper: -195800 }, '0xr'),
+    log(9, 'Rolled', { mode: 1, tick: -199000, refTick: -199000 }, '0xr'),
+  ]
+  it('marks the flip and the roll on their range placements', () => {
+    const { points } = buildHistory(real)
+    expect(points.map((p) => p.marker ?? null)).toEqual([null, null, 'flip', 'roll'])
+  })
+  it('does not list the flip’s or roll’s RangePlaced separately', () => {
+    const { timeline } = buildHistory(real)
+    expect(timeline.map((t) => t.kind)).toEqual(['RangePlaced', 'Flipped', 'Rolled'])
+  })
+})
+
+describe('timeline noise', () => {
+  it('skips volatility updates whose block sample was zero', () => {
+    const { timeline } = buildHistory([
+      log(1, 'VolatilityUpdated', { sampleTicks: 0n, volatility: 0n, fee: 3000 }),
+      log(2, 'VolatilityUpdated', { sampleTicks: 400n, volatility: 400_000_000n, fee: 7000 }),
+    ])
+    expect(timeline.length).toBe(1)
+    expect(timeline[0].caption).toBe('Volatility 400 ticks → swap fee 0.70%')
+  })
+})

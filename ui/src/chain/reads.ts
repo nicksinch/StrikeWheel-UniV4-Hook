@@ -14,6 +14,8 @@ export type VaultState = {
   tickUpper: number
   epochExpiry: number
   feePips: number
+  /** Fee clamp and calm-market fee from the hook's fee parameters, in pips. */
+  fee: { base: number; min: number; max: number }
   volTicks: number
   canRoll: boolean
   canDeposit: boolean
@@ -68,7 +70,10 @@ export async function readVault(): Promise<VaultState> {
       read<bigint>('totalSupply'),
       read<bigint>('balanceOf', [account.address]),
     ])
-  const [holdingsEth, holdingsUsdc] = await read<[bigint, bigint]>('previewWithdraw', [totalShares])
+  const [[holdingsEth, holdingsUsdc], fp] = await Promise.all([
+    read<[bigint, bigint]>('previewWithdraw', [totalShares]),
+    read<readonly number[]>('feeParams'),
+  ])
   const { tick } = decodeSlot0(slot0)
   const price = tickToPrice(tick)
   return {
@@ -81,6 +86,7 @@ export async function readVault(): Promise<VaultState> {
     tickUpper,
     epochExpiry: Number(epochExpiry),
     feePips: fee,
+    fee: { base: fp[0], min: fp[1], max: fp[2] },
     volTicks: Number(vol),
     canRoll,
     canDeposit,
