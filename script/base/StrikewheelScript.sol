@@ -21,6 +21,7 @@ abstract contract StrikewheelScript is Script {
         address poolManager;
         address usdc;
         address hook;
+        address router; // PoolSwapTest used by the demo UI (04_DemoSetup); zero if not set up
     }
 
     function _deploymentPath() internal view returns (string memory) {
@@ -31,7 +32,8 @@ abstract contract StrikewheelScript is Script {
         string memory key = "deployment";
         vm.serializeAddress(key, "poolManager", d.poolManager);
         vm.serializeAddress(key, "usdc", d.usdc);
-        string memory json = vm.serializeAddress(key, "hook", d.hook);
+        vm.serializeAddress(key, "hook", d.hook);
+        string memory json = vm.serializeAddress(key, "router", d.router);
         vm.writeJson(json, _deploymentPath());
         console2.log("Saved", _deploymentPath());
     }
@@ -41,6 +43,7 @@ abstract contract StrikewheelScript is Script {
         d.poolManager = vm.parseJsonAddress(json, ".poolManager");
         d.usdc = vm.parseJsonAddress(json, ".usdc");
         d.hook = vm.parseJsonAddress(json, ".hook");
+        if (vm.keyExistsJson(json, ".router")) d.router = vm.parseJsonAddress(json, ".router");
     }
 
     /// @dev The address that broadcasts (from --private-key / --account / --sender).

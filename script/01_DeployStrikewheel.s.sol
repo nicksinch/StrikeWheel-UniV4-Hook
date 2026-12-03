@@ -76,7 +76,7 @@ contract DeployStrikewheel is StrikewheelScript {
 
         // Only record real deployments (a dry run without --broadcast would otherwise overwrite the file).
         if (vm.isContext(VmSafe.ForgeContext.ScriptBroadcast)) {
-            _saveDeployment(Deployment(address(poolManager), Currency.unwrap(usdc), address(hook)));
+            _saveDeployment(Deployment(address(poolManager), Currency.unwrap(usdc), address(hook), address(0)));
         }
         console2.log("PoolManager:", address(poolManager));
         console2.log("USDC:       ", Currency.unwrap(usdc));

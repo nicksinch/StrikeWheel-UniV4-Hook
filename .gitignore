@@ -24,3 +24,5 @@ docs/
 
 # Local (Anvil) deployment addresses
 deployments/31337.json
+.superpowers/
+deployments/31337.snapshot
