@@ -1,8 +1,15 @@
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { fileSnapshotStore } from '../../test/fileSnapshotStore'
+import { reset, setSnapshotStore } from './actions'
 import { publicClient } from './client'
 import { readVault } from './reads'
 
 describe.skipIf(!process.env.ANVIL)('readVault (Anvil, fresh setup)', () => {
+  beforeAll(async () => {
+    setSnapshotStore(fileSnapshotStore())
+    expect(await reset()).toBe(true)
+  })
+
   it('reads the initial PUT vault', async () => {
     const s = await readVault()
     expect(s.mode).toBe('PUT')

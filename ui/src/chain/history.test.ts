@@ -73,6 +73,10 @@ describe('buildHistory', () => {
 
 describe.skipIf(!process.env.ANVIL)('loadLogs (Anvil)', () => {
   it('rebuilds the opening PUT range from chain logs', async () => {
+    const { reset, setSnapshotStore } = await import('./actions')
+    const { fileSnapshotStore } = await import('../../test/fileSnapshotStore')
+    setSnapshotStore(fileSnapshotStore())
+    expect(await reset()).toBe(true)
     const { loadLogs } = await import('./history')
     const { points, timeline } = buildHistory(await loadLogs())
     expect(points.length).toBeGreaterThanOrEqual(1)

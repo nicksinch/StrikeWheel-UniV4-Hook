@@ -148,3 +148,21 @@ dd { margin: 0; font-size: 16px; font-weight: 600; }
 
 .splash { height: 100vh; display: grid; place-content: center; justify-items: center; gap: 16px; color: var(--muted); }
 .splash .logo { width: 64px; height: 64px; }
+
+.top > button { margin-left: -16px; }
+.story {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); width: min(1180px, calc(100vw - 48px));
+  background: rgba(16, 21, 31, 0.92); backdrop-filter: blur(14px); border: 1px solid #2c3750; border-radius: 18px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55); overflow: hidden; animation: story-in 0.35s ease-out; z-index: 10;
+}
+@keyframes story-in { from { opacity: 0; transform: translate(-50%, 16px); } }
+.story-progress { display: flex; gap: 4px; padding: 10px 18px 0; }
+.story-progress span { flex: 1; height: 3px; border-radius: 2px; background: var(--line); transition: background 0.4s; }
+.story-progress span.on { background: var(--accent); }
+.story-body { display: grid; grid-template-columns: 70px 1fr auto; gap: 18px; align-items: center; padding: 14px 18px 18px; }
+.story-step { color: var(--muted); font-weight: 700; font-size: 15px; }
+.story-text h3 { margin: 0 0 4px; font-size: 22px; letter-spacing: -0.01em; }
+.story-text p { color: #c3cad8; font-size: 16px; line-height: 1.45; }
+.story-actions { display: flex; gap: 8px; }
+.icon-btn { padding: 9px 12px; }
+.app.with-story { padding-bottom: 150px; }

@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react'
 import { Controls, resetDemo } from './components/Controls'
+import { StoryBar } from './components/StoryBar'
 import { FeeGauge } from './components/FeeGauge'
 import { Timeline } from './components/Timeline'
 import { Toast } from './components/Toast'
@@ -10,6 +12,15 @@ import { useStrikewheel } from './state/useStrikewheel'
 export function App() {
   const sw = useStrikewheel()
   const s = sw.state
+  const [story, setStory] = useState(() => new URLSearchParams(location.search).has('story'))
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() === 's' && !(e.target instanceof HTMLInputElement)) setStory((v) => !v)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   if (!s) {
     return (
@@ -21,7 +32,7 @@ export function App() {
   }
 
   return (
-    <div className={`app mode-${s.mode.toLowerCase()}`}>
+    <div className={`app mode-${s.mode.toLowerCase()} ${story ? "with-story" : ""}`}>
       <header className="top">
         <div className="brand">
           <Logo />
@@ -39,6 +50,9 @@ export function App() {
           <span className={`led ${sw.offline ? 'off' : ''}`} />
           Anvil · block {s.blockNumber.toString()} · {new Date(s.blockTimestamp * 1000).toUTCString().slice(5, 22)} UTC
         </div>
+        <button className={story ? 'primary' : 'ghost'} onClick={() => setStory((v) => !v)} title="Guided walkthrough (S)">
+          ▶ Story
+        </button>
         <button className="ghost" disabled={!!sw.busy} onClick={() => resetDemo(sw)} title="Revert Anvil to the freshly deployed state">
           ↺ Reset
         </button>
@@ -62,6 +76,7 @@ export function App() {
           <Timeline items={sw.timeline} />
         </aside>
       </main>
+      {story && <StoryBar sw={sw} onClose={() => setStory(false)} />}
       <Toast message={sw.error} />
     </div>
   )
