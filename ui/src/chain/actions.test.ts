@@ -91,6 +91,15 @@ describe.skipIf(!process.env.ANVIL)('actions (Anvil)', () => {
     await expect(deposit(1_000_000_000n)).rejects.toThrow('DepositUnavailable')
   })
 
+  it('reset falls back to the snapshot id written by the launcher when the stored one is stale', async () => {
+    const good = store.get()!
+    setSnapshotStore({ ...memorySnapshotStore('0xdead'), fallback: () => good })
+    expect(await reset()).toBe(true)
+    store.set(good) // keep the outer store usable: reset took a new snapshot
+    setSnapshotStore(store)
+    store.set(await testClient.snapshot())
+  })
+
   it('reset with a bogus snapshot id returns false', async () => {
     const good = store.get()
     store.set('0xdead')

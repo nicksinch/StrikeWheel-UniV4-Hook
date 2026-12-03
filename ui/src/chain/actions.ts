@@ -9,7 +9,8 @@ import { getPoolKey, readVault } from './reads'
 // Snapshot id storage (Anvil consumes a snapshot when you revert to it, so the id changes after every reset)
 // ---------------------------------------------------------------------------------------------------------------
 
-export type SnapshotStore = { get(): string | null; set(id: string): void }
+/** `fallback`: an id to try when the stored one is stale (the launcher's file, after a test run or a restart). */
+export type SnapshotStore = { get(): string | null; set(id: string): void; fallback?(): string | null }
 
 export function memorySnapshotStore(initial: string | null = null): SnapshotStore {
   let id = initial
@@ -20,6 +21,7 @@ const KEY = 'strikewheel.snapshot'
 const browserStore: SnapshotStore = {
   get: () => localStorage.getItem(KEY) ?? (initialSnapshot.trim() || null),
   set: (id) => localStorage.setItem(KEY, id),
+  fallback: () => initialSnapshot.trim() || null,
 }
 
 let store: SnapshotStore = typeof localStorage === 'undefined' ? memorySnapshotStore() : browserStore
@@ -27,16 +29,22 @@ export const setSnapshotStore = (s: SnapshotStore) => void (store = s)
 
 /** Reverts Anvil to the post-setup snapshot and takes a new one. False if the snapshot is gone (Anvil restarted). */
 export async function reset(): Promise<boolean> {
-  const id = store.get()
-  if (!id) return false
-  let ok = false
-  try {
-    ok = (await testClient.request({ method: 'evm_revert', params: [id as Hex] } as never)) as boolean
-  } catch {
-    ok = false
+  const ids = [store.get(), store.fallback?.() ?? null].filter((x, k, all): x is string => !!x && all.indexOf(x) === k)
+  for (const id of ids) {
+    if (await revertTo(id)) {
+      store.set(await testClient.snapshot())
+      return true
+    }
   }
-  if (ok) store.set(await testClient.snapshot())
-  return ok
+  return false
+}
+
+async function revertTo(id: string): Promise<boolean> {
+  try {
+    return (await testClient.request({ method: 'evm_revert', params: [id as Hex] } as never)) as boolean
+  } catch {
+    return false
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
