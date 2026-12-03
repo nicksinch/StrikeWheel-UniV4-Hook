@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { decodeError } from '../chain/actions'
 import { publicClient } from '../chain/client'
 import { buildHistory, loadLogs, type Point, type TimelineItem } from '../chain/history'
 import { readVault, type VaultState } from '../chain/reads'
+import { latestOnly, startBlockPoller } from './polling'
 
 export type Strikewheel = {
   state: VaultState | null
@@ -34,9 +35,13 @@ export function useStrikewheel(): Strikewheel {
     if (msg) errorTimer.current = setTimeout(() => setErrorState(null), 4000)
   }, [])
 
+  // Refreshes overlap (a new block during a run); only the newest one may write state.
+  const load = useMemo(() => latestOnly(() => Promise.all([readVault(), loadLogs()])), [])
+
   const refresh = useCallback(async () => {
     try {
-      const [s, logs] = await Promise.all([readVault(), loadLogs()])
+      const { value: [s, logs], fresh } = await load()
+      if (!fresh) return
       const h = buildHistory(logs)
       setState(s)
       setPoints(h.points)
@@ -45,13 +50,18 @@ export function useStrikewheel(): Strikewheel {
     } catch {
       setOffline(true)
     }
-  }, [])
+  }, [load])
 
-  useEffect(() => {
-    refresh()
-    const unwatch = publicClient.watchBlockNumber({ onBlockNumber: () => refresh(), pollingInterval: 500, emitMissed: false })
-    return unwatch
-  }, [refresh])
+  useEffect(
+    () =>
+      startBlockPoller({
+        getBlockNumber: () => publicClient.getBlockNumber({ cacheTime: 0 }),
+        onChange: () => refresh(),
+        onError: () => setOffline(true),
+        intervalMs: 500,
+      }),
+    [refresh],
+  )
 
   const run = useCallback(
     async (label: string, fn: () => Promise<unknown>) => {

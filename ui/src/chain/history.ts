@@ -38,8 +38,15 @@ const usd = (raw: unknown) => fmtUsd(Number(raw as bigint) / 1e6, 0)
 const eth = (raw: unknown) => fmtEth(Number(raw as bigint) / 1e18)
 const priceAt = (tick: unknown) => fmtUsd(tickToPrice(Number(tick)), 0)
 
-/** Plain-English one-liner for a timeline event. `mode` is the vault's mode before the event. */
-export function captionFor(log: ChainLog, mode: Mode): string {
+type Range = { mode: Mode; tickLower: number; tickUpper: number }
+
+const across = (r: Range) => `${priceAt(r.tickLower)}–${priceAt(r.tickUpper)}`
+
+/**
+ * Plain-English one-liner for a timeline event. `mode` is the vault's mode before the event; `crossed` is the range a
+ * flip crossed (the vault traded across all of it, not at the post-swap price, which can overshoot far past it).
+ */
+export function captionFor(log: ChainLog, mode: Mode, crossed?: Range): string {
   const a = log.args
   switch (log.eventName) {
     case 'Deposit':
@@ -49,9 +56,10 @@ export function captionFor(log: ChainLog, mode: Mode): string {
     case 'Withdraw':
       return `Withdrew ${usd(a.amount1)} USDC + ${eth(a.amount0)} ETH`
     case 'Flipped':
+      if (!crossed) return modeOf(a.newMode) === 'CALL' ? 'PUT assigned: vault now sells a covered CALL' : 'CALL called away: back to selling a PUT'
       return modeOf(a.newMode) === 'CALL'
-        ? `PUT assigned at ~${priceAt(a.tick)}: vault now holds ETH and sells a covered CALL`
-        : `CALL called away at ~${priceAt(a.tick)}: back to USDC, selling a PUT`
+        ? `PUT assigned across ${across(crossed)}: vault bought ETH and now sells a covered CALL`
+        : `CALL called away across ${across(crossed)}: vault sold its ETH and is back to selling a PUT`
     case 'Rolled':
       return `Epoch expired untouched → ${modeOf(a.mode)} rolled toward the price`
     case 'VolatilityUpdated':
@@ -74,7 +82,9 @@ export function buildHistory(logs: ChainLog[]): { points: Point[]; timeline: Tim
   const timeline: TimelineItem[] = []
   let tick: number | null = null
   let fee = 0
-  let range: { mode: Mode; tickLower: number; tickUpper: number } | null = null
+  let range: Range | null = null
+  // the range in force before each transaction's first RangePlaced (a flip's caption names the range it crossed)
+  const rangeBeforeTx = new Map<Hex, Range | null>()
   // The hook emits RangePlaced before Flipped/Rolled in the same transaction, so find those transactions first.
   const markerByTx = new Map<Hex, 'flip' | 'roll'>()
   for (const l of sorted) {
@@ -115,6 +125,7 @@ export function buildHistory(logs: ChainLog[]): { points: Point[]; timeline: Tim
         tick = Number(a.tick)
         break
       case 'RangePlaced':
+        if (!rangeBeforeTx.has(l.transactionHash)) rangeBeforeTx.set(l.transactionHash, range)
         range = { mode: modeOf(a.mode), tickLower: Number(a.tickLower), tickUpper: Number(a.tickUpper) }
         push(l, markerByTx.get(l.transactionHash))
         break
@@ -127,7 +138,11 @@ export function buildHistory(logs: ChainLog[]): { points: Point[]; timeline: Tim
           block: l.blockNumber,
           ts: l.blockTimestamp ?? 0,
           kind: l.eventName as TimelineKind,
-          caption: captionFor(l, modeBefore),
+          caption: captionFor(
+            l,
+            modeBefore,
+            (rangeBeforeTx.has(l.transactionHash) ? rangeBeforeTx.get(l.transactionHash) : range) ?? undefined,
+          ),
           tx: l.transactionHash,
         })
       }

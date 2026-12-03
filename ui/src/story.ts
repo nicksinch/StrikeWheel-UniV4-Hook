@@ -2,7 +2,8 @@ import * as A from './chain/actions'
 import { DEPOSIT_USDC, timeTravel } from './components/Controls'
 import type { Strikewheel } from './state/useStrikewheel'
 
-export type StoryStep = { title: string; caption: string; action?: (sw: Strikewheel) => Promise<unknown> }
+/** `action` resolves true when every transaction of the step succeeded (the bar only advances then). */
+export type StoryStep = { title: string; caption: string; action?: (sw: Strikewheel) => Promise<boolean> }
 
 const tx = (label: string, fn: () => Promise<unknown>) => (sw: Strikewheel) => sw.run(label, fn)
 
@@ -34,7 +35,7 @@ export const storySteps: StoryStep[] = [
   {
     title: 'Assigned: now a covered CALL',
     caption:
-      'The vault now holds ETH, placed above the old PUT strike, never below its cost basis, so price manipulation cannot drain it.',
+      'The vault now holds ETH and sells it as a CALL that starts above the PUT’s lower strike, not at the crash price, so pushing the price down cannot drain it.',
   },
   {
     title: 'Price rises through the CALL',
@@ -51,10 +52,7 @@ export const storySteps: StoryStep[] = [
     title: 'Untouched epochs roll',
     caption:
       'A week passes and the option was never touched. Anyone can call roll(): the hook re-places the same option toward the price, one bounded step per epoch.',
-    action: async (sw) => {
-      await timeTravel(sw, 7 * 86400, '7 days')
-      await sw.run('Roll', A.roll)
-    },
+    action: async (sw) => (await timeTravel(sw, 7 * 86400, '7 days')) && sw.run('Roll', A.roll),
   },
   {
     title: 'Withdraw',

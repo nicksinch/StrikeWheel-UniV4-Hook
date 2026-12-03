@@ -47,7 +47,8 @@ describe('buildHistory', () => {
   it('timeline has plain-English captions', () => {
     const { timeline } = buildHistory(fixture)
     const flip = timeline.find((t) => t.kind === 'Flipped')!
-    expect(flip.caption.startsWith('PUT assigned at ~')).toBe(true)
+    // the range that was crossed (the old PUT: 2,505–2,824), not the post-swap overshoot price
+    expect(flip.caption).toBe('PUT assigned across 2,505–2,824: vault bought ETH and now sells a covered CALL')
     expect(timeline.find((t) => t.kind === 'Deposit')!.caption).toBe(
       'Deposited 100,000 USDC → vault sells a cash-secured PUT',
     )
@@ -56,9 +57,13 @@ describe('buildHistory', () => {
   })
 
   it('captions for the other events', () => {
-    expect(captionFor({ eventName: 'Flipped', args: { newMode: 0, tick: -195000 } } as unknown as ChainLog, 'CALL')).toMatch(
-      /^CALL called away at ~[\d,]+: back to USDC, selling a PUT$/,
-    )
+    expect(
+      captionFor({ eventName: 'Flipped', args: { newMode: 0, tick: -195000 } } as unknown as ChainLog, 'CALL', {
+        mode: 'CALL',
+        tickLower: -197460,
+        tickUpper: -196260,
+      }),
+    ).toBe('CALL called away across 2,660–2,999: vault sold its ETH and is back to selling a PUT')
     expect(captionFor({ eventName: 'Rolled', args: { mode: 0 } } as unknown as ChainLog, 'PUT')).toBe(
       'Epoch expired untouched → PUT rolled toward the price',
     )
@@ -103,6 +108,8 @@ describe('buildHistory with the hook’s real event order (RangePlaced before Fl
   it('does not list the flip’s or roll’s RangePlaced separately', () => {
     const { timeline } = buildHistory(real)
     expect(timeline.map((t) => t.kind)).toEqual(['RangePlaced', 'Flipped', 'Rolled'])
+    // even though the new range was placed first, the caption names the PUT that was crossed
+    expect(timeline[1].caption).toBe('PUT assigned across 2,505–2,824: vault bought ETH and now sells a covered CALL')
   })
 })
 

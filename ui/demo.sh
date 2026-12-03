@@ -10,20 +10,23 @@ PK=0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
 
 cd "$ROOT"
 
-if lsof -ti tcp:8545 >/dev/null 2>&1; then
+# Only the listener: plain `lsof -ti tcp:8545` would also match clients (e.g. a browser tab polling the chain).
+if lsof -ti tcp:8545 -sTCP:LISTEN >/dev/null 2>&1; then
   echo "Stopping whatever is listening on :8545"
-  kill $(lsof -ti tcp:8545) || true
-  sleep 1
+  kill $(lsof -ti tcp:8545 -sTCP:LISTEN) || true
+  for _ in $(seq 1 25); do lsof -ti tcp:8545 -sTCP:LISTEN >/dev/null 2>&1 || break; sleep 0.2; done
 fi
 
 echo "Starting Anvil"
 anvil --silent &
 ANVIL_PID=$!
 trap 'kill $ANVIL_PID 2>/dev/null || true' EXIT INT TERM
+ready=0
 for _ in $(seq 1 50); do
-  cast block-number --rpc-url "$RPC" >/dev/null 2>&1 && break
+  if cast block-number --rpc-url "$RPC" >/dev/null 2>&1; then ready=1; break; fi
   sleep 0.2
 done
+[ "$ready" = 1 ] || { echo "Anvil did not start on :8545"; exit 1; }
 
 echo "Deploying Strikewheel"
 forge script script/01_DeployStrikewheel.s.sol --rpc-url "$RPC" --broadcast --slow --private-key "$PK" >/dev/null

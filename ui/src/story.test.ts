@@ -22,6 +22,13 @@ describe('story mode', () => {
     expect(storySteps.filter((s) => s.action).length).toBe(7)
   })
 
+  it('the assignment caption states the contract’s guarantee, not a parameter-dependent one', () => {
+    // Strikewheel anchors the CALL to the PUT's lower strike (README "Price manipulation"); "cost basis" only holds
+    // for some offset/width settings.
+    expect(storySteps[4].caption).not.toMatch(/cost basis/)
+    expect(storySteps[4].caption).toMatch(/above the PUT’s lower strike/)
+  })
+
   it('captions fit on two lines', () => {
     for (const s of storySteps) expect(s.caption.length).toBeLessThanOrEqual(190)
   })
