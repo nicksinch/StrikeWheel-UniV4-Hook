@@ -26,3 +26,5 @@ docs/
 deployments/31337.json
 .superpowers/
 deployments/31337.snapshot
+node_modules/
+ui/dist/

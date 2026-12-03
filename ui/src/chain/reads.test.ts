@@ -1,0 +1,20 @@
+import { describe, expect, it } from 'vitest'
+import { publicClient } from './client'
+import { readVault } from './reads'
+
+describe.skipIf(!process.env.ANVIL)('readVault (Anvil, fresh setup)', () => {
+  it('reads the initial PUT vault', async () => {
+    const s = await readVault()
+    expect(s.mode).toBe('PUT')
+    expect(s.tickUpper).toBeLessThan(s.tick)
+    expect(s.feePips).toBe(3000)
+    expect(s.canDeposit).toBe(true)
+    expect(Math.abs(s.price - 2998.9)).toBeLessThan(1)
+  })
+
+  it('uses the latest block timestamp, not the wall clock', async () => {
+    const s = await readVault()
+    const block = await publicClient.getBlock()
+    expect(s.blockTimestamp).toBe(Number(block.timestamp))
+  })
+})
