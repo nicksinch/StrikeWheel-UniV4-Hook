@@ -45,6 +45,8 @@ forge script script/02_DemoWheel.s.sol        --rpc-url anvil --broadcast --slow
 
 See [Deploy and demo](#deploy-and-demo) for the output and for Unichain Sepolia.
 
+**Visual demo:** `./ui/demo.sh` starts Anvil, deploys, and opens a live demo page. See [Demo UI](#demo-ui).
+
 ## How the vault works
 
 ### One position, one pool
@@ -247,6 +249,7 @@ PoolManager rounds token amounts in the pool's favour. Fuzz tests check that nob
 | `script/01_DeployStrikewheel.s.sol` | Deploys a PoolManager (Anvil only; canonical one elsewhere), a 6-decimal mock USDC (unless `USDC` is set), mines the hook address and deploys it through the standard CREATE2 deployer, initializes the ETH/USDC pool at ~3000 USDC/ETH, writes `deployments/<chainId>.json` |
 | `script/02_DemoWheel.s.sol` | Anvil only: runs a full wheel cycle and prints the vault at every step |
 | `script/03_Roll.s.sol` | Calls the permissionless `roll()` if there is anything to roll, printing before/after |
+| `script/04_DemoSetup.s.sol` | Anvil only: deploys a `PoolSwapTest` router for the demo UI, mints mock USDC to the broadcaster, approves the hook and router, names Anvil account #1 as the curator and widens its bounds (offset 300–1200, width 600–2400 ticks), adds `router` to `deployments/31337.json` |
 
 Optional environment overrides for the deploy script: `POOL_MANAGER`, `USDC`, `TICK_SPACING`, `INITIAL_TICK`,
 `OFFSET_TICKS`, `WIDTH_TICKS`, `MAX_ROLL_STEP_TICKS`, `EPOCH_LENGTH`.
@@ -299,6 +302,36 @@ forge script script/01_DeployStrikewheel.s.sol --rpc-url unichain_sepolia --acco
 Uses the canonical Unichain Sepolia PoolManager (`0x00B036B58a818B1BC34d502D3fE730Db729e62AC`) and deploys a mock
 USDC minted to the deployer (pass `USDC=<address>` to use an existing token). A dry run (without `--broadcast`)
 completes against the live chain and estimates ~8.5M gas. Only `--broadcast` runs write `deployments/<chainId>.json`.
+
+### Demo UI
+![Strikewheel demo UI after one full turn of the wheel](ui/screenshot.png)
+
+A local page that drives the **real** hook on Anvil. Every number on it is read from the chain, and every button sends
+a real transaction (or moves Anvil's clock).
+
+```shell
+./ui/demo.sh      # needs Foundry, Node 20+ and pnpm. Ctrl-C stops Anvil and the page.
+```
+It starts Anvil, runs `01_DeployStrikewheel` and `04_DemoSetup`, snapshots the chain, and opens
+`http://localhost:5173`.
+
+- **Chart:** the ETH price with the vault's range as a band: green = PUT (holds USDC below the price), amber = CALL
+  (holds ETH above it). ⇅ marks a flip, ↻ a roll. History is rebuilt from the PoolManager's `Swap` logs and the hook's
+  events, so it survives reloads.
+- **Panels:** vault value and holdings, epoch countdown (chain time), the dynamic fee against its clamp, and a
+  plain-English list of the hook's events.
+- **Controls:** deposit 100k USDC, withdraw, move the price ±3%, crash through the PUT, rally through the CALL, a
+  choppy market (four moves, one per block), +1 hour, +7 days, `roll()`. **Reset** reverts Anvil to the freshly
+  deployed state, which makes re-recording quick.
+- **Curator card:** the curator (Anvil account #1, a different key from the owner) queues closer/narrower or
+  further/wider options within the owner's limits; they apply at the next flip or roll. **Try outside the limits**
+  shows the hook refusing (`OutOfBounds`).
+- **Story mode** (`▶ Story`, the `S` key, or open `http://localhost:5173/?story`): nine captioned steps for a
+  video walkthrough. Each **Next** runs the next step's transactions.
+
+The page signs with Anvil account #0 (a public test key), so only use it against a local chain.
+Tests: `pnpm --dir ui test` (unit), or `SETUP_ONLY=1 ./ui/demo.sh` in one terminal and
+`ANVIL=1 pnpm --dir ui test` in another (also runs the chain tests).
 
 ## Development
 
